@@ -75,6 +75,7 @@
   <!-- 選讀法 -->
   <section id="setup" hidden>
     <div class="card plans">
+      <p id="welcome" class="muted" style="margin-top:0">歡迎！選好讀法後，之後每次打開就是當天要讀的經文。</p>
       <h2 style="margin-top:0;font-size:20px">選一種讀法</h2>
       <label class="opt"><input type="radio" name="plan" value="year" checked> <b>一年讀完全本</b><br><span class="muted">照書卷順序，365 天，每天 3～4 章</span></label>
       <label class="opt"><input type="radio" name="plan" value="nt90"> <b>90 天讀完新約</b><br><span class="muted">從馬太福音到啟示錄，每天約 3 章</span></label>
@@ -230,6 +231,8 @@ const verseUrl = (b, c) => `https://www.biblegateway.com/passage/?search=${encod
 function showSetup() {
   $("home").hidden = true; $("setup").hidden = false;
   $("changePlan").hidden = !state;
+  $("cancelSetup").hidden = !state; // 第一次來還沒有讀法，沒有「回今天」可回
+  $("welcome").hidden = !!state;
   const opts = BOOKS.map((b, i) => `<option value="${i}">${b[0]}</option>`).join("");
   $("fromBook").innerHTML = opts; $("toBook").innerHTML = opts;
   $("fromBook").value = 0; $("toBook").value = 65;
@@ -371,13 +374,8 @@ $("sched").addEventListener("click", e => {
   if (e.target.dataset.go !== undefined) { viewDay = +e.target.dataset.go; showHome(); window.scrollTo({ top: 0, behavior: "smooth" }); }
 });
 
-// 第一次打開：不用選，直接用「一年讀完全本」照日曆走，大家同一天讀同一段
-if (!state) {
-  const y = Math.max(new Date().getFullYear(), 2027);
-  state = { plan: { ...PRESETS.year, name: "一年讀完全本・大家同一天讀同一段", start: `${y}-01-01` }, done: [] };
-  save();
-}
-showHome();
+// 第一次打開：先到首頁選讀法；選過之後，打開就直接是今天的經文
+state ? showHome() : showSetup();
 
 // ---- 每日讀經提醒：做成行事曆裡每天重複的活動（不用伺服器，也不收讀者資料）----
 const SITE = location.origin + location.pathname.replace(/index\.html$/, "");
