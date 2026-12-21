@@ -41,6 +41,17 @@
   .ch h3 { font-size: 18px; margin: 0 0 8px; }
   .text { font-size: 18px; line-height: 1.95; }
   .text sup { color: var(--accent); font-size: 12px; margin: 0 3px 0 6px; }
+  .player { background: var(--accent-soft); border-radius: 12px; padding: 12px; margin-bottom: 6px; }
+  .prow { display: flex; gap: 8px; }
+  .prow #playBtn { flex: 1; padding: 10px; }
+  .rates { display: flex; align-items: center; gap: 5px; margin-top: 10px; }
+  .rates span { font-size: 14px; white-space: nowrap; }
+  .rates button { flex: 1; min-width: 0; padding: 6px 0; font-size: 15px; }
+  .rates button.on { background: var(--accent); color: #fff; border-color: var(--accent); }
+  #playInfo:empty { display: none; }
+  #playInfo { margin-top: 6px; }
+  .chplay { font-size: 14px; font-weight: 400; }
+  .vs.now { background: #fff1bf; border-radius: 4px; }
   .key { background: var(--accent-soft); border-radius: 12px; padding: 10px 14px; margin-top: 14px; }
   .kv { color: var(--accent); font-size: 14px; font-weight: 700; margin: 2px 0; }
   .v { margin: 6px 0; }
@@ -136,6 +147,17 @@
         <button id="next" aria-label="後一天">▶</button>
       </div>
       <div id="reading" class="reading"></div>
+      <div id="player" class="player" hidden>
+        <div class="prow">
+          <button id="playBtn" class="primary">▶ 播放今天的經文</button>
+          <button id="stopBtn" hidden>⏹ 停止</button>
+        </div>
+        <div class="rates" role="group" aria-label="朗讀速度">
+          <span class="muted">速度</span>
+          <button data-rate="1">1</button><button data-rate="1.25">1.25</button><button data-rate="1.5">1.5</button><button data-rate="1.75">1.75</button><button data-rate="2">2</button>
+        </div>
+        <div id="playInfo" class="muted"></div>
+      </div>
       <div id="chapters"></div>
       <button id="doneBtn" class="donebtn primary"></button>
       <div style="text-align:center;margin-top:6px"><button id="backToday" class="link" hidden>回到今天</button></div>
@@ -192,6 +214,10 @@ const $ = id => document.getElementById(id);
 let state = JSON.parse(localStorage.getItem(KEY) || "null");
 let viewDay = null;   // 正在看的第幾天（從 0 開始）
 let cache = null;     // 這個讀法所有章節
+// 朗讀狀態
+const TTS = "speechSynthesis" in window ? window.speechSynthesis : null;
+let ttsQueue = [], ttsPos = 0, ttsPlaying = false, ttsDay = null, ttsToken = 0;
+let ttsRate = +localStorage.getItem("bible-helper-rate") || 1;
 
 const save = () => localStorage.setItem(KEY, JSON.stringify(state));
 
@@ -339,16 +365,28 @@ function showHome() {
   $("prev").disabled = d === 0; $("next").disabled = d === D - 1;
   $("backToday").hidden = d === t || t < 0 || t >= D;
   $("reading").textContent = label(chs);
-  $("chapters").innerHTML = chs.map(([b, c]) => {
+  // 朗讀用的清單：每章先念章名，再一節一節念（只念全章經文，不重複念關鍵經文）
+  if (ttsDay !== null && ttsDay !== d) stopTTS();
+  ttsQueue = [];
+  $("chapters").innerHTML = chs.map(([b, c], ci) => {
     const s = SUMMARIES[`${BOOKS[b][0]} ${c}`];
     const verses = ((window.BIBLE || [])[b] || [])[c - 1];
+    const start = ttsQueue.length;
+    ttsQueue.push({ text: `${BOOKS[b][0]}，第${c}章。`, id: `h-${ci}` });
     const text = verses
-      ? `<div class="text">${verses.map((v, i) => v ? `<sup>${i + 1}</sup>${v}` : "").join("")}</div>`
+      ? `<div class="text">${verses.map((v, i) => {
+          if (!v) return "";
+          ttsQueue.push({ text: v, id: `v-${ci}-${i}` });
+          return `<span class="vs" id="v-${ci}-${i}"><sup>${i + 1}</sup>${v}</span>`;
+        }).join("")}</div>`
       : `<p class="pending">經文載入失敗，<a href="${verseUrl(b, c)}" target="_blank" rel="noopener">到 Bible Gateway 看這章 ↗</a></p>`;
-    return `<div class="ch"><h3>${BOOKS[b][0]} 第 ${c} 章</h3>${text}` +
+    return `<div class="ch"><h3 id="h-${ci}">${BOOKS[b][0]} 第 ${c} 章` +
+      (TTS ? ` <button class="link chplay" data-from="${start}">▶ 從這章聽</button>` : "") + `</h3>${text}` +
       (s && verses ? `<div class="key"><div class="kv">關鍵經文</div>${s.keys.map(([a, z]) =>
         `<p class="v"><span class="ref">${c}:${a}${z > a ? "-" + z : ""}</span>${verses.slice(a - 1, z).join("")}</p>`).join("")}</div>` : "") + `</div>`;
   }).join("");
+  // 重畫畫面時（例如按了「我讀完了」），保留正在念的那節的標示
+  if (ttsDay === d && ttsQueue[ttsPos]) { const el = document.getElementById(ttsQueue[ttsPos].id); if (el && el.classList.contains("vs")) el.classList.add("now"); }
   const isDone = done.has(d);
   $("doneBtn").textContent = isDone ? "✓ 已讀完（點一下取消）" : "我讀完了";
   $("doneBtn").classList.toggle("is-done", isDone);
@@ -413,6 +451,68 @@ $("gcalBtn").onclick = () => {
     recur: "RRULE:FREQ=DAILY", details: REMIND_TEXT, ctz: Intl.DateTimeFormat().resolvedOptions().timeZone });
   window.open("https://calendar.google.com/calendar/render?" + q, "_blank", "noopener");
 };
+
+// ---- 朗讀：用手機內建的中文語音念經文（不用錄音檔，網站不會變大）----
+function pickVoice() {
+  const vs = TTS.getVoices();
+  return vs.find(v => /zh[-_]TW/i.test(v.lang)) || vs.find(v => /zh[-_]HK/i.test(v.lang)) || vs.find(v => /^zh/i.test(v.lang)) || null;
+}
+function markNow(id) {
+  document.querySelectorAll(".vs.now").forEach(e => e.classList.remove("now"));
+  const el = id && document.getElementById(id);
+  if (!el) return;
+  if (el.classList.contains("vs")) el.classList.add("now");
+  el.scrollIntoView({ block: "center", behavior: "smooth" });
+}
+function playUI() {
+  $("playBtn").textContent = ttsPlaying ? "⏸ 暫停" : ttsPos > 0 ? "▶ 繼續" : "▶ 播放今天的經文";
+  $("stopBtn").hidden = !ttsPlaying && ttsPos === 0;
+  document.querySelectorAll(".rates button").forEach(b => b.classList.toggle("on", +b.dataset.rate === ttsRate));
+}
+function speakNext() {
+  if (!ttsPlaying) return;
+  if (ttsPos >= ttsQueue.length) {
+    stopTTS(); $("playInfo").textContent = "✓ 今天的經文念完了"; return;
+  }
+  const item = ttsQueue[ttsPos], token = ttsToken;
+  markNow(item.id);
+  const u = new SpeechSynthesisUtterance(item.text);
+  u.lang = "zh-TW"; u.rate = ttsRate;
+  const v = pickVoice(); if (v) u.voice = v;
+  const next = () => { if (token !== ttsToken) return; ttsPos++; speakNext(); };
+  u.onend = next; u.onerror = next;
+  TTS.speak(u);
+}
+function restartTTS() { // 換速度或暫停時，先停掉正在念的那句
+  ttsToken++; TTS.cancel();
+}
+function stopTTS() {
+  if (!TTS) return;
+  ttsPlaying = false; ttsPos = 0; ttsDay = null; restartTTS();
+  markNow(null); $("playInfo").textContent = ""; playUI();
+}
+if (TTS) {
+  $("player").hidden = false;
+  TTS.getVoices(); // 有些瀏覽器要先叫一次，語音清單才會載入
+  $("playBtn").onclick = () => {
+    if (ttsPlaying) { ttsPlaying = false; restartTTS(); playUI(); return; } // 暫停：記住念到哪
+    if (!ttsQueue.length) return;
+    ttsPlaying = true; ttsDay = viewDay; $("playInfo").textContent = "";
+    if (!pickVoice()) $("playInfo").textContent = "這支手機找不到中文語音，可能會用其他語言念。";
+    playUI(); speakNext();
+  };
+  $("stopBtn").onclick = stopTTS;
+  document.querySelectorAll(".rates button").forEach(b => b.onclick = () => {
+    ttsRate = +b.dataset.rate; localStorage.setItem("bible-helper-rate", ttsRate); playUI();
+    if (ttsPlaying) { restartTTS(); speakNext(); } // 從同一節用新速度重念
+  });
+  $("chapters").addEventListener("click", e => {
+    const from = e.target.dataset.from;
+    if (from === undefined) return;
+    restartTTS(); ttsPos = +from; ttsPlaying = true; ttsDay = viewDay; playUI(); speakNext();
+  });
+  playUI();
+}
 
 // ---- 自動換日：網頁留在背景過夜，切回來時日期變了，就自動跳到今天 ----
 let shownDate = toYMD(new Date());
