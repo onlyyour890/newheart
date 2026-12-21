@@ -52,6 +52,10 @@
   #playInfo { margin-top: 6px; }
   .chplay { font-size: 14px; font-weight: 400; }
   .vs.now { background: #fff1bf; border-radius: 4px; }
+  .para { margin: 0 0 14px; }
+  .poem { margin: 0 0 14px; }
+  .qv, .ln { display: block; }
+  .ln + .ln { padding-left: 1.6em; }
   .key { background: var(--accent-soft); border-radius: 12px; padding: 10px 14px; margin-top: 14px; }
   .kv { color: var(--accent); font-size: 14px; font-weight: 700; margin: 2px 0; }
   .v { margin: 6px 0; }
@@ -184,6 +188,7 @@
 </main>
 
 <script src="bible.js"></script>
+<script src="format.js"></script>
 <script src="data.js"></script>
 <script>
 const BOOKS = [
@@ -373,12 +378,28 @@ function showHome() {
     const verses = ((window.BIBLE || [])[b] || [])[c - 1];
     const start = ttsQueue.length;
     ttsQueue.push({ text: `${BOOKS[b][0]}，第${c}章。`, id: `h-${ci}` });
+    // 分段與詩歌換行（位置來自公眾領域的新標點和合本，文字不變）
+    const fm = ((window.FMT || [])[b] || [])[c - 1] || { p: [], q: [], c: {} };
+    const P = new Set(fm.p), Q = new Set(fm.q);
+    let body = "", open = null;
+    (verses || []).forEach((v, i) => {
+      if (!v) return;
+      const n = i + 1, kind = Q.has(n) ? "q" : "p";
+      if (open !== kind || P.has(n)) { if (open) body += "</div>"; body += `<div class="${kind === "q" ? "poem" : "para"}">`; open = kind; }
+      ttsQueue.push({ text: v, id: `v-${ci}-${i}` });
+      const num = `<sup>${n}</sup>`;
+      if (kind === "q") {
+        let last = 0;
+        const lines = [...(fm.c[n] || []), v.length].map((cp, li) => {
+          const s = v.slice(last, cp); last = cp;
+          return `<span class="ln">${li === 0 ? num : ""}${s}</span>`;
+        }).join("");
+        body += `<span class="vs qv" id="v-${ci}-${i}">${lines}</span>`;
+      } else body += `<span class="vs" id="v-${ci}-${i}">${num}${v}</span>`;
+    });
+    if (open) body += "</div>";
     const text = verses
-      ? `<div class="text">${verses.map((v, i) => {
-          if (!v) return "";
-          ttsQueue.push({ text: v, id: `v-${ci}-${i}` });
-          return `<span class="vs" id="v-${ci}-${i}"><sup>${i + 1}</sup>${v}</span>`;
-        }).join("")}</div>`
+      ? `<div class="text">${body}</div>`
       : `<p class="pending">經文載入失敗，<a href="${verseUrl(b, c)}" target="_blank" rel="noopener">到 Bible Gateway 看這章 ↗</a></p>`;
     return `<div class="ch"><h3 id="h-${ci}">${BOOKS[b][0]} 第 ${c} 章` +
       (TTS ? ` <button class="link chplay" data-from="${start}">▶ 從這章聽</button>` : "") + `</h3>${text}` +
