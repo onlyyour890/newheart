@@ -1,6 +1,6 @@
 // 讓網頁沒網路也能打開：先用存在手機裡的版本，同時在背景抓新版，下次打開就是新的。
 // 改了網頁檔案後，把 VERSION 數字加 1。
-const VERSION = "v2";
+const VERSION = "v3";
 const FILES = ["./", "index.html", "bible.js", "data.js", "manifest.webmanifest", "icon-192.png", "icon-512.png", "apple-touch-icon.png"];
 
 self.addEventListener("install", e => {

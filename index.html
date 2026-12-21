@@ -110,6 +110,14 @@
       <div class="bar"><div id="barFill"></div></div>
       <div id="progressText" class="muted"></div>
       <button id="setPerDay" style="width:100%;margin-top:12px">⚙️ 調整每天讀幾章／換讀法</button>
+      <details id="remind" style="margin-top:10px">
+        <summary style="cursor:pointer;color:var(--accent);font-weight:600">🔔 每天提醒我讀經</summary>
+        <p class="muted" style="margin:8px 0">會在你的手機行事曆加一個每天重複的提醒，時間到就跳通知，點裡面的連結就回到今天的經文。</p>
+        <div class="field"><label for="remindTime">每天幾點提醒</label><input id="remindTime" type="time" value="07:00" style="font:inherit;padding:8px 10px;border:1px solid var(--line);border-radius:10px;width:100%"></div>
+        <button id="icsBtn" class="primary" style="width:100%;padding:12px">加到手機行事曆（iPhone／Android）</button>
+        <button id="gcalBtn" style="width:100%;padding:10px;margin-top:8px">加到 Google 日曆</button>
+        <p class="muted" style="margin:8px 0 0">不想提醒了：到行事曆刪掉「每日嗎哪」這個活動，選「刪除所有未來活動」。</p>
+      </details>
     </div>
 
     <div id="behind" class="card notice" hidden>
@@ -369,6 +377,43 @@ if (!state) {
   save();
 }
 showHome();
+
+// ---- 每日讀經提醒：做成行事曆裡每天重複的活動（不用伺服器，也不收讀者資料）----
+const SITE = location.origin + location.pathname.replace(/index\.html$/, "");
+function remindStart() {
+  // 從今天開始；讀法還沒開始的話，從開始那天開始。今天時間已過就從明天
+  const [h, m] = ($("remindTime").value || "07:00").split(":").map(Number);
+  let ymd = toYMD(new Date());
+  if (dayNum(state.plan.start) > dayNum(ymd)) ymd = state.plan.start;
+  else { const now = new Date(); if (now.getHours() * 60 + now.getMinutes() >= h * 60 + m) ymd = addDays(ymd, 1); }
+  const d = ymd.replace(/-/g, ""), p = n => String(n).padStart(2, "0");
+  const end = new Date(2000, 0, 1, h, m + 15);
+  return { s: `${d}T${p(h)}${p(m)}00`, e: `${d}T${p(end.getHours())}${p(end.getMinutes())}00` };
+}
+const REMIND_TITLE = "📖 每日嗎哪：今天讀經";
+const REMIND_TEXT = `打開今天的經文：${SITE}`;
+$("icsBtn").onclick = () => {
+  const { s, e } = remindStart();
+  const stamp = new Date().toISOString().replace(/[-:]/g, "").replace(/\.\d+/, "");
+  const ics = [
+    "BEGIN:VCALENDAR", "VERSION:2.0", "PRODID:-//manna//zh-TW", "CALSCALE:GREGORIAN",
+    "BEGIN:VEVENT", `UID:manna-daily-${Date.now()}@manna`, `DTSTAMP:${stamp}`,
+    `DTSTART:${s}`, `DTEND:${e}`, "RRULE:FREQ=DAILY",
+    `SUMMARY:${REMIND_TITLE}`, `DESCRIPTION:${REMIND_TEXT}`, `URL:${SITE}`,
+    "BEGIN:VALARM", "ACTION:DISPLAY", `DESCRIPTION:${REMIND_TITLE}`, "TRIGGER:PT0M", "END:VALARM",
+    "END:VEVENT", "END:VCALENDAR"
+  ].join("\r\n");
+  const a = document.createElement("a");
+  a.href = URL.createObjectURL(new Blob([ics], { type: "text/calendar;charset=utf-8" }));
+  a.download = "每日嗎哪讀經提醒.ics";
+  document.body.appendChild(a); a.click(); a.remove();
+};
+$("gcalBtn").onclick = () => {
+  const { s, e } = remindStart();
+  const q = new URLSearchParams({ action: "TEMPLATE", text: REMIND_TITLE, dates: `${s}/${e}`,
+    recur: "RRULE:FREQ=DAILY", details: REMIND_TEXT, ctz: Intl.DateTimeFormat().resolvedOptions().timeZone });
+  window.open("https://calendar.google.com/calendar/render?" + q, "_blank", "noopener");
+};
 
 // 已經從主畫面圖示打開的人，不用再看「放到主畫面」的說明
 if (matchMedia("(display-mode: standalone)").matches || navigator.standalone) $("installTip").hidden = true;
