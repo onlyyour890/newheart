@@ -1,0 +1,379 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>每日嗎哪</title>
+<meta name="description" content="打開就是今天的經文，和合本全文，自己設定每天讀幾章。">
+<meta name="theme-color" content="#3d6b5a">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icon-192.png">
+<link rel="apple-touch-icon" href="apple-touch-icon.png">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="每日嗎哪">
+<meta name="apple-mobile-web-app-status-bar-style" content="default">
+<style>
+  :root {
+    --bg: #faf7f2; --card: #ffffff; --ink: #2b2a28; --muted: #77716a;
+    --line: #e8e2d8; --accent: #3d6b5a; --accent-soft: #e6efe9; --warn: #fff4e0; --warn-line: #f0d9a8;
+  }
+  * { box-sizing: border-box; }
+  body { margin: 0; background: var(--bg); color: var(--ink);
+    font: 17px/1.7 -apple-system, "PingFang TC", "Noto Sans TC", "Microsoft JhengHei", sans-serif; }
+  main { max-width: 640px; margin: 0 auto; padding: 16px 16px 48px; }
+  header { display: flex; justify-content: space-between; align-items: center; margin: 4px 0 16px; }
+  header h1 { font-size: 22px; margin: 0; }
+  .card { background: var(--card); border: 1px solid var(--line); border-radius: 14px; padding: 18px; margin-bottom: 14px; }
+  .muted { color: var(--muted); font-size: 15px; }
+  button { font: inherit; cursor: pointer; border-radius: 10px; border: 1px solid var(--line); background: #fff; color: var(--ink); padding: 8px 14px; }
+  button.primary { background: var(--accent); color: #fff; border-color: var(--accent); }
+  button.link { border: none; background: none; color: var(--accent); padding: 4px 6px; text-decoration: underline; }
+  button:focus-visible, a:focus-visible, input:focus-visible, select:focus-visible { outline: 3px solid #9cc3b1; outline-offset: 2px; }
+  .bar { height: 10px; background: var(--accent-soft); border-radius: 99px; overflow: hidden; margin: 8px 0 4px; }
+  .bar > div { height: 100%; background: var(--accent); border-radius: 99px; transition: width .3s; }
+  .notice { background: var(--warn); border-color: var(--warn-line); }
+  .notice .row { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 10px; }
+  .daynav { display: flex; justify-content: space-between; align-items: center; gap: 8px; }
+  .daynav .when { text-align: center; flex: 1; }
+  .reading { font-size: 22px; font-weight: 700; margin: 10px 0 12px; text-align: center; }
+  .ch { border-top: 1px solid var(--line); padding: 14px 0; }
+  .ch h3 { font-size: 18px; margin: 0 0 8px; }
+  .text { font-size: 18px; line-height: 1.95; }
+  .text sup { color: var(--accent); font-size: 12px; margin: 0 3px 0 6px; }
+  .key { background: var(--accent-soft); border-radius: 12px; padding: 10px 14px; margin-top: 14px; }
+  .kv { color: var(--accent); font-size: 14px; font-weight: 700; margin: 2px 0; }
+  .v { margin: 6px 0; }
+  .v .ref { color: var(--muted); font-size: 14px; margin-right: 8px; }
+  .verse { display: inline-block; margin-top: 10px; color: var(--accent); font-size: 15px; }
+  .pending { color: var(--muted); font-size: 15px; margin: 6px 0 0; }
+  .donebtn { width: 100%; margin-top: 14px; padding: 14px; font-size: 18px; }
+  .donebtn.is-done { background: var(--accent-soft); color: var(--accent); border-color: var(--accent); }
+  .plans label.opt { display: block; border: 1px solid var(--line); border-radius: 12px; padding: 12px 14px; margin: 8px 0; cursor: pointer; }
+  .plans label.opt:has(input:checked) { border-color: var(--accent); background: var(--accent-soft); }
+  .field { margin: 12px 0; }
+  .field label { display: block; font-size: 15px; color: var(--muted); margin-bottom: 4px; }
+  select, input[type=number], input[type=date] { font: inherit; padding: 8px 10px; border: 1px solid var(--line); border-radius: 10px; background: #fff; width: 100%; }
+  .twocol { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+  .sched { max-height: 420px; overflow: auto; margin-top: 8px; }
+  .sched .r { display: flex; align-items: center; gap: 10px; padding: 6px 4px; border-bottom: 1px solid var(--line); font-size: 15px; }
+  .sched .r.today { background: var(--accent-soft); border-radius: 8px; }
+  .sched .r input { width: 20px; height: 20px; accent-color: var(--accent); }
+  .sched .r .d { color: var(--muted); width: 120px; flex-shrink: 0; }
+  .sched .r button { flex: 1; text-align: left; border: none; padding: 0; background: none; }
+  footer { margin-top: 20px; }
+  [hidden] { display: none !important; }
+</style>
+</head>
+<body>
+<main>
+  <header>
+    <h1>📖 每日嗎哪</h1>
+    <button id="changePlan" class="link" hidden>⚙️ 設定</button>
+  </header>
+
+  <!-- 選讀法 -->
+  <section id="setup" hidden>
+    <div class="card plans">
+      <h2 style="margin-top:0;font-size:20px">選一種讀法</h2>
+      <label class="opt"><input type="radio" name="plan" value="year" checked> <b>一年讀完全本</b><br><span class="muted">照書卷順序，365 天，每天 3～4 章</span></label>
+      <label class="opt"><input type="radio" name="plan" value="nt90"> <b>90 天讀完新約</b><br><span class="muted">從馬太福音到啟示錄，每天約 3 章</span></label>
+      <label class="opt"><input type="radio" name="plan" value="custom"> <b>自己規劃</b><br><span class="muted">選書卷範圍，每天讀幾章或幾天讀完</span></label>
+
+      <div id="customBox" hidden>
+        <div class="twocol">
+          <div class="field"><label for="fromBook">從哪一卷</label><select id="fromBook"></select></div>
+          <div class="field"><label for="fromCh">第幾章開始</label><select id="fromCh"></select></div>
+          <div class="field"><label for="toBook">讀到哪一卷</label><select id="toBook"></select></div>
+          <div class="field"><label for="toCh">第幾章結束</label><select id="toCh"></select></div>
+        </div>
+        <div class="field">
+          <label>怎麼排</label>
+          <label style="display:inline;color:inherit;font-size:16px;margin-right:16px"><input type="radio" name="mode" value="per" checked> 每天讀幾章</label>
+          <label style="display:inline;color:inherit;font-size:16px"><input type="radio" name="mode" value="days"> 用幾天讀完</label>
+        </div>
+        <div class="field" id="perBox"><label for="perDay">每天讀幾章</label><input id="perDay" type="number" min="1" value="3"></div>
+        <div class="field" id="daysBox" hidden><label for="days">用幾天讀完</label><input id="days" type="number" min="1" value="365"></div>
+        <p id="customInfo" class="muted"></p>
+      </div>
+
+      <div class="field"><label for="startDate">哪一天開始</label><input id="startDate" type="date"></div>
+      <button id="startBtn" class="primary" style="width:100%;padding:12px">開始讀</button>
+      <button id="cancelSetup" style="width:100%;padding:10px;margin-top:8px">不換了，回今天的經文</button>
+    </div>
+  </section>
+
+  <!-- 主畫面 -->
+  <section id="home" hidden>
+    <div class="card">
+      <div id="planName" style="font-weight:700"></div>
+      <div class="bar"><div id="barFill"></div></div>
+      <div id="progressText" class="muted"></div>
+      <button id="setPerDay" style="width:100%;margin-top:12px">⚙️ 調整每天讀幾章／換讀法</button>
+    </div>
+
+    <div id="behind" class="card notice" hidden>
+      <div id="behindText"></div>
+      <div class="row">
+        <button id="goFirst">去第一個沒讀的</button>
+        <button id="reschedule">重排進度，今天從那天接著讀</button>
+      </div>
+    </div>
+
+    <div class="card">
+      <div class="daynav">
+        <button id="prev" aria-label="前一天">◀</button>
+        <div class="when"><div id="dayNo" style="font-weight:700"></div><div id="dayDate" class="muted"></div></div>
+        <button id="next" aria-label="後一天">▶</button>
+      </div>
+      <div id="reading" class="reading"></div>
+      <div id="chapters"></div>
+      <button id="doneBtn" class="donebtn primary"></button>
+      <div style="text-align:center;margin-top:6px"><button id="backToday" class="link" hidden>回到今天</button></div>
+    </div>
+
+    <details class="card">
+      <summary style="cursor:pointer;font-weight:600">完整進度表</summary>
+      <div id="sched" class="sched"></div>
+    </details>
+
+    <details id="installTip" class="card">
+      <summary style="cursor:pointer;font-weight:600">📲 把每日嗎哪放到手機主畫面</summary>
+      <p><b>iPhone（Safari）</b>：按下方的「分享」按鈕 → 選「加入主畫面」→ 按「新增」。</p>
+      <p><b>Android（Chrome）</b>：按右上角「⋮」→ 選「加到主畫面」或「安裝應用程式」。</p>
+      <p class="muted">之後從主畫面的圖示打開，就像 App 一樣；沒網路也能讀。</p>
+    </details>
+
+    <footer class="muted">
+      進度只存在這台裝置的瀏覽器裡，不會上傳。換手機或清除瀏覽資料，進度會不見。<br>
+      經文：和合本（神版，公眾領域）。
+    </footer>
+  </section>
+</main>
+
+<script src="bible.js"></script>
+<script src="data.js"></script>
+<script>
+const BOOKS = [
+  ["創世記","Genesis",50],["出埃及記","Exodus",40],["利未記","Leviticus",27],["民數記","Numbers",36],["申命記","Deuteronomy",34],
+  ["約書亞記","Joshua",24],["士師記","Judges",21],["路得記","Ruth",4],["撒母耳記上","1 Samuel",31],["撒母耳記下","2 Samuel",24],
+  ["列王紀上","1 Kings",22],["列王紀下","2 Kings",25],["歷代志上","1 Chronicles",29],["歷代志下","2 Chronicles",36],["以斯拉記","Ezra",10],
+  ["尼希米記","Nehemiah",13],["以斯帖記","Esther",10],["約伯記","Job",42],["詩篇","Psalms",150],["箴言","Proverbs",31],
+  ["傳道書","Ecclesiastes",12],["雅歌","Song of Songs",8],["以賽亞書","Isaiah",66],["耶利米書","Jeremiah",52],["耶利米哀歌","Lamentations",5],
+  ["以西結書","Ezekiel",48],["但以理書","Daniel",12],["何西阿書","Hosea",14],["約珥書","Joel",3],["阿摩司書","Amos",9],
+  ["俄巴底亞書","Obadiah",1],["約拿書","Jonah",4],["彌迦書","Micah",7],["那鴻書","Nahum",3],["哈巴谷書","Habakkuk",3],
+  ["西番雅書","Zephaniah",3],["哈該書","Haggai",2],["撒迦利亞書","Zechariah",14],["瑪拉基書","Malachi",4],
+  ["馬太福音","Matthew",28],["馬可福音","Mark",16],["路加福音","Luke",24],["約翰福音","John",21],["使徒行傳","Acts",28],
+  ["羅馬書","Romans",16],["哥林多前書","1 Corinthians",16],["哥林多後書","2 Corinthians",13],["加拉太書","Galatians",6],["以弗所書","Ephesians",6],
+  ["腓立比書","Philippians",4],["歌羅西書","Colossians",4],["帖撒羅尼迦前書","1 Thessalonians",5],["帖撒羅尼迦後書","2 Thessalonians",3],["提摩太前書","1 Timothy",6],
+  ["提摩太後書","2 Timothy",4],["提多書","Titus",3],["腓利門書","Philemon",1],["希伯來書","Hebrews",13],["雅各書","James",5],
+  ["彼得前書","1 Peter",5],["彼得後書","2 Peter",3],["約翰一書","1 John",5],["約翰二書","2 John",1],["約翰三書","3 John",1],
+  ["猶大書","Jude",1],["啟示錄","Revelation",22]
+];
+const PRESETS = {
+  year: { name: "一年讀完全本", from: 0, to: 65, days: 365 },
+  nt90: { name: "90 天讀完新約", from: 39, to: 65, days: 90 },
+};
+const KEY = "bible-helper-v1";
+const WEEK = "日一二三四五六";
+const SUMMARIES = window.SUMMARIES || {};
+const $ = id => document.getElementById(id);
+
+let state = JSON.parse(localStorage.getItem(KEY) || "null");
+let viewDay = null;   // 正在看的第幾天（從 0 開始）
+let cache = null;     // 這個讀法所有章節
+
+const save = () => localStorage.setItem(KEY, JSON.stringify(state));
+
+// ---- 日期小工具（只用年月日，避開時區問題）----
+const toYMD = d => `${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,"0")}-${String(d.getDate()).padStart(2,"0")}`;
+const dayNum = ymd => { const [y,m,d] = ymd.split("-").map(Number); return Date.UTC(y, m-1, d) / 864e5; };
+const addDays = (ymd, n) => { const t = new Date((dayNum(ymd) + n) * 864e5); return `${t.getUTCFullYear()}-${String(t.getUTCMonth()+1).padStart(2,"0")}-${String(t.getUTCDate()).padStart(2,"0")}`; };
+const fmt = ymd => { const t = new Date(dayNum(ymd) * 864e5); return `${t.getUTCMonth()+1} 月 ${t.getUTCDate()} 日（${WEEK[t.getUTCDay()]}）`; };
+const todayIdx = () => dayNum(toYMD(new Date())) - dayNum(state.plan.start);
+
+// ---- 章節分配：所有章節平均分到每一天 ----
+function allChapters(p) {
+  const list = [];
+  for (let b = p.from; b <= p.to; b++) for (let c = 1; c <= BOOKS[b][2]; c++) list.push([b, c]);
+  // 可以從某一章開始、讀到某一章結束（沒設定就是整卷）
+  const first = list.findIndex(([b, c]) => b === p.from && c === (p.fromCh || 1));
+  const last = list.findIndex(([b, c]) => b === p.to && c === (p.toCh || BOOKS[p.to][2]));
+  return list.slice(first, last + 1);
+}
+function chaptersOf(d) {
+  const k = state.plan.perDay;
+  if (k) return cache.slice(d * k, (d + 1) * k); // 每天固定幾章
+  const N = cache.length, D = state.plan.days;
+  return cache.slice(Math.floor(d * N / D), Math.floor((d + 1) * N / D));
+}
+function label(chs) {
+  const groups = [];
+  for (const [b, c] of chs) {
+    const g = groups[groups.length - 1];
+    if (g && g.b === b && g.end === c - 1) g.end = c; else groups.push({ b, start: c, end: c });
+  }
+  return groups.map(g => `${BOOKS[g.b][0]} ${g.start}${g.end > g.start ? "-" + g.end : ""}`).join("、");
+}
+const verseUrl = (b, c) => `https://www.biblegateway.com/passage/?search=${encodeURIComponent(BOOKS[b][1] + " " + c)}&version=CUV`;
+
+// ---- 選讀法畫面 ----
+function showSetup() {
+  $("home").hidden = true; $("setup").hidden = false;
+  $("changePlan").hidden = !state;
+  const opts = BOOKS.map((b, i) => `<option value="${i}">${b[0]}</option>`).join("");
+  $("fromBook").innerHTML = opts; $("toBook").innerHTML = opts;
+  $("fromBook").value = 0; $("toBook").value = 65;
+  fillCh($("fromCh"), 0, "first"); fillCh($("toCh"), 65, "last");
+  $("startDate").value = toYMD(new Date());
+  updateCustom();
+}
+// 讀「自己規劃」的設定：每天固定幾章，或用幾天平均讀完
+// 換書卷時，章的選單跟著換成那一卷的章數
+function fillCh(sel, book, keep) {
+  const max = BOOKS[book][2], old = +sel.value;
+  sel.innerHTML = Array.from({ length: max }, (_, i) => `<option value="${i + 1}">第 ${i + 1} 章</option>`).join("");
+  sel.value = keep === "last" ? max : keep === "first" ? 1 : Math.min(old || 1, max);
+}
+function customPlan() {
+  let from = +$("fromBook").value, to = +$("toBook").value;
+  if (to < from) { $("toBook").value = from; to = from; fillCh($("toCh"), to, "last"); }
+  let fromCh = +$("fromCh").value, toCh = +$("toCh").value;
+  if (from === to && toCh < fromCh) { $("toCh").value = fromCh; toCh = fromCh; }
+  const n = allChapters({ from, to, fromCh, toCh }).length;
+  const clamp = v => Math.min(Math.max(Math.round(+v) || 1, 1), n);
+  const per = document.querySelector("input[name=mode]:checked").value === "per";
+  const whole = fromCh === 1 && toCh === BOOKS[to][2];
+  const name = whole
+    ? `${BOOKS[from][0]}${to > from ? "～" + BOOKS[to][0] : ""}`
+    : `${BOOKS[from][0]} ${fromCh} 章～${from === to ? "" : BOOKS[to][0] + " "}${toCh} 章`;
+  if (per) {
+    const perDay = clamp($("perDay").value), days = Math.ceil(n / perDay);
+    return { from, to, fromCh, toCh, n, perDay, days, name: `${name}，每天 ${perDay} 章`,
+      info: `共 ${n} 章，每天 ${perDay} 章，${days} 天讀完` + (n % perDay ? `（最後一天 ${n % perDay} 章）` : "") };
+  }
+  const days = clamp($("days").value);
+  return { from, to, fromCh, toCh, n, days, name: `${name}，${days} 天`,
+    info: `共 ${n} 章，${days} 天讀完，每天約 ${(n / days).toFixed(1)} 章` };
+}
+function updateCustom() {
+  $("customBox").hidden = document.querySelector("input[name=plan]:checked").value !== "custom";
+  const per = document.querySelector("input[name=mode]:checked").value === "per";
+  $("perBox").hidden = !per; $("daysBox").hidden = per;
+  $("customInfo").textContent = customPlan().info;
+}
+document.querySelectorAll("input[name=plan], input[name=mode]").forEach(r => r.addEventListener("change", updateCustom));
+$("fromBook").addEventListener("input", () => fillCh($("fromCh"), +$("fromBook").value, "first"));
+$("toBook").addEventListener("input", () => fillCh($("toCh"), +$("toBook").value, "last"));
+["fromBook", "toBook", "fromCh", "toCh", "days", "perDay"].forEach(id => $(id).addEventListener("input", updateCustom));
+
+$("startBtn").onclick = () => {
+  if (state && state.done.length && !confirm("換讀法會清掉目前的進度，確定嗎？")) return;
+  const kind = document.querySelector("input[name=plan]:checked").value;
+  let plan;
+  if (kind === "custom") {
+    const { from, to, fromCh, toCh, days, perDay, name } = customPlan();
+    plan = { name, from, to, fromCh, toCh, days };
+    if (perDay) plan.perDay = perDay;
+  } else plan = { ...PRESETS[kind] };
+  plan.start = $("startDate").value || toYMD(new Date());
+  state = { plan, done: [] };
+  save(); viewDay = null; showHome();
+};
+$("changePlan").onclick = showSetup;
+// 主畫面按鈕：直接打開「自己規劃 → 每天讀幾章」，並捲到那一格
+$("setPerDay").onclick = () => {
+  showSetup();
+  document.querySelector("input[name=plan][value=custom]").checked = true;
+  document.querySelector("input[name=mode][value=per]").checked = true;
+  updateCustom();
+  $("perDay").scrollIntoView({ block: "center" });
+  $("perDay").focus();
+};
+$("cancelSetup").onclick = showHome;
+
+// ---- 主畫面 ----
+function showHome() {
+  $("setup").hidden = true; $("home").hidden = false; $("changePlan").hidden = false;
+  cache = allChapters(state.plan);
+  const D = state.plan.days, t = todayIdx();
+  if (viewDay === null) viewDay = Math.min(Math.max(t, 0), D - 1);
+  const done = new Set(state.done);
+
+  // 進度
+  $("planName").textContent = state.plan.name;
+  const pct = Math.round(done.size / D * 100);
+  $("barFill").style.width = pct + "%";
+  $("progressText").textContent = done.size === D ? `🎉 全部讀完了！共 ${D} 天` :
+    t < 0 ? `還沒開始，${fmt(state.plan.start)}開始第 1 天` : `已完成 ${done.size} / ${D} 天（${pct}%）`;
+
+  // 落後提醒
+  let firstUndone = -1;
+  for (let i = 0; i < Math.min(t, D); i++) if (!done.has(i)) { firstUndone = i; break; }
+  const behind = firstUndone < 0 ? 0 : Array.from({ length: Math.min(t, D) }, (_, i) => i).filter(i => !done.has(i)).length;
+  $("behind").hidden = behind === 0 || done.size === 0; // 中途加入、還沒打過勾的人，直接讀今天的就好
+  if (behind) $("behindText").textContent = `今天以前有 ${behind} 天還沒打勾，沒關係，從第 ${firstUndone + 1} 天接著讀就好。`;
+  $("goFirst").onclick = () => { viewDay = firstUndone; showHome(); };
+  $("reschedule").onclick = () => {
+    if (!confirm(`進度表會往後挪，今天變成第 ${firstUndone + 1} 天。確定嗎？`)) return;
+    state.plan.start = addDays(toYMD(new Date()), -firstUndone);
+    save(); viewDay = firstUndone; showHome();
+  };
+
+  // 這一天
+  const d = viewDay, chs = chaptersOf(d), ymd = addDays(state.plan.start, d);
+  $("dayNo").textContent = `第 ${d + 1} 天` + (d === t ? "・今天" : "");
+  $("dayDate").textContent = fmt(ymd);
+  $("prev").disabled = d === 0; $("next").disabled = d === D - 1;
+  $("backToday").hidden = d === t || t < 0 || t >= D;
+  $("reading").textContent = label(chs);
+  $("chapters").innerHTML = chs.map(([b, c]) => {
+    const s = SUMMARIES[`${BOOKS[b][0]} ${c}`];
+    const verses = ((window.BIBLE || [])[b] || [])[c - 1];
+    const text = verses
+      ? `<div class="text">${verses.map((v, i) => v ? `<sup>${i + 1}</sup>${v}` : "").join("")}</div>`
+      : `<p class="pending">經文載入失敗，<a href="${verseUrl(b, c)}" target="_blank" rel="noopener">到 Bible Gateway 看這章 ↗</a></p>`;
+    return `<div class="ch"><h3>${BOOKS[b][0]} 第 ${c} 章</h3>${text}` +
+      (s && verses ? `<div class="key"><div class="kv">關鍵經文</div>${s.keys.map(([a, z]) =>
+        `<p class="v"><span class="ref">${c}:${a}${z > a ? "-" + z : ""}</span>${verses.slice(a - 1, z).join("")}</p>`).join("")}</div>` : "") + `</div>`;
+  }).join("");
+  const isDone = done.has(d);
+  $("doneBtn").textContent = isDone ? "✓ 已讀完（點一下取消）" : "我讀完了";
+  $("doneBtn").classList.toggle("is-done", isDone);
+  $("doneBtn").classList.toggle("primary", !isDone);
+
+  // 完整進度表
+  $("sched").innerHTML = Array.from({ length: D }, (_, i) =>
+    `<div class="r${i === t ? " today" : ""}"><input type="checkbox" data-i="${i}" ${done.has(i) ? "checked" : ""} aria-label="第 ${i + 1} 天讀完">` +
+    `<span class="d">${i + 1}. ${addDays(state.plan.start, i).slice(5).replace("-", "/")}</span>` +
+    `<button data-go="${i}">${label(chaptersOf(i))}</button></div>`).join("");
+}
+function toggle(i, on) {
+  const s = new Set(state.done);
+  on ? s.add(i) : s.delete(i);
+  state.done = [...s].sort((a, b) => a - b); save();
+}
+$("doneBtn").onclick = () => { toggle(viewDay, !state.done.includes(viewDay)); showHome(); };
+$("prev").onclick = () => { viewDay--; showHome(); };
+$("next").onclick = () => { viewDay++; showHome(); };
+$("backToday").onclick = () => { viewDay = todayIdx(); showHome(); };
+$("sched").addEventListener("click", e => {
+  if (e.target.dataset.i !== undefined) { toggle(+e.target.dataset.i, e.target.checked); showHome(); }
+  if (e.target.dataset.go !== undefined) { viewDay = +e.target.dataset.go; showHome(); window.scrollTo({ top: 0, behavior: "smooth" }); }
+});
+
+// 第一次打開：不用選，直接用「一年讀完全本」照日曆走，大家同一天讀同一段
+if (!state) {
+  const y = Math.max(new Date().getFullYear(), 2027);
+  state = { plan: { ...PRESETS.year, name: "一年讀完全本・大家同一天讀同一段", start: `${y}-01-01` }, done: [] };
+  save();
+}
+showHome();
+
+// 已經從主畫面圖示打開的人，不用再看「放到主畫面」的說明
+if (matchMedia("(display-mode: standalone)").matches || navigator.standalone) $("installTip").hidden = true;
+// 沒網路也能打開
+if ("serviceWorker" in navigator) navigator.serviceWorker.register("sw.js");
+</script>
+</body>
+</html>
