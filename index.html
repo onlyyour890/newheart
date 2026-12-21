@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>每日嗎哪</title>
+<title>新心</title>
 <meta name="description" content="打開就是今天的經文，和合本全文，自己設定每天讀幾章。">
 <meta name="theme-color" content="#3d6b5a">
 <link rel="manifest" href="manifest.webmanifest">
@@ -11,7 +11,7 @@
 <link rel="apple-touch-icon" href="apple-touch-icon.png">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="mobile-web-app-capable" content="yes">
-<meta name="apple-mobile-web-app-title" content="每日嗎哪">
+<meta name="apple-mobile-web-app-title" content="新心">
 <meta name="apple-mobile-web-app-status-bar-style" content="default">
 <style>
   :root {
@@ -68,7 +68,7 @@
 <body>
 <main>
   <header>
-    <h1>📖 每日嗎哪</h1>
+    <h1>📖 新心</h1>
     <button id="changePlan" class="link" hidden>⚙️ 設定</button>
   </header>
 
@@ -116,7 +116,7 @@
         <div class="field"><label for="remindTime">每天幾點提醒</label><input id="remindTime" type="time" value="07:00" style="font:inherit;padding:8px 10px;border:1px solid var(--line);border-radius:10px;width:100%"></div>
         <button id="icsBtn" class="primary" style="width:100%;padding:12px">加到手機行事曆（iPhone／Android）</button>
         <button id="gcalBtn" style="width:100%;padding:10px;margin-top:8px">加到 Google 日曆</button>
-        <p class="muted" style="margin:8px 0 0">不想提醒了：到行事曆刪掉「每日嗎哪」這個活動，選「刪除所有未來活動」。</p>
+        <p class="muted" style="margin:8px 0 0">不想提醒了：到行事曆刪掉「新心」這個活動，選「刪除所有未來活動」。</p>
       </details>
     </div>
 
@@ -146,13 +146,14 @@
     </details>
 
     <details id="installTip" class="card">
-      <summary style="cursor:pointer;font-weight:600">📲 把每日嗎哪放到手機主畫面</summary>
+      <summary style="cursor:pointer;font-weight:600">📲 把新心放到手機主畫面</summary>
       <p><b>iPhone（Safari）</b>：按下方的「分享」按鈕 → 選「加入主畫面」→ 按「新增」。</p>
       <p><b>Android（Chrome）</b>：按右上角「⋮」→ 選「加到主畫面」或「安裝應用程式」。</p>
       <p class="muted">之後從主畫面的圖示打開，就像 App 一樣；沒網路也能讀。</p>
     </details>
 
     <footer class="muted">
+      「我也要賜給你們一個新心，將新靈放在你們裏面。」（以西結書 36:26）<br><br>
       進度只存在這台裝置的瀏覽器裡，不會上傳。換手機或清除瀏覽資料，進度會不見。<br>
       經文：和合本（神版，公眾領域）。
     </footer>
@@ -390,14 +391,14 @@ function remindStart() {
   const end = new Date(2000, 0, 1, h, m + 15);
   return { s: `${d}T${p(h)}${p(m)}00`, e: `${d}T${p(end.getHours())}${p(end.getMinutes())}00` };
 }
-const REMIND_TITLE = "📖 每日嗎哪：今天讀經";
+const REMIND_TITLE = "📖 新心：今天讀經";
 const REMIND_TEXT = `打開今天的經文：${SITE}`;
 $("icsBtn").onclick = () => {
   const { s, e } = remindStart();
   const stamp = new Date().toISOString().replace(/[-:]/g, "").replace(/\.\d+/, "");
   const ics = [
-    "BEGIN:VCALENDAR", "VERSION:2.0", "PRODID:-//manna//zh-TW", "CALSCALE:GREGORIAN",
-    "BEGIN:VEVENT", `UID:manna-daily-${Date.now()}@manna`, `DTSTAMP:${stamp}`,
+    "BEGIN:VCALENDAR", "VERSION:2.0", "PRODID:-//newheart//zh-TW", "CALSCALE:GREGORIAN",
+    "BEGIN:VEVENT", `UID:newheart-daily-${Date.now()}@newheart`, `DTSTAMP:${stamp}`,
     `DTSTART:${s}`, `DTEND:${e}`, "RRULE:FREQ=DAILY",
     `SUMMARY:${REMIND_TITLE}`, `DESCRIPTION:${REMIND_TEXT}`, `URL:${SITE}`,
     "BEGIN:VALARM", "ACTION:DISPLAY", `DESCRIPTION:${REMIND_TITLE}`, "TRIGGER:PT0M", "END:VALARM",
@@ -405,7 +406,7 @@ $("icsBtn").onclick = () => {
   ].join("\r\n");
   const a = document.createElement("a");
   a.href = URL.createObjectURL(new Blob([ics], { type: "text/calendar;charset=utf-8" }));
-  a.download = "每日嗎哪讀經提醒.ics";
+  a.download = "新心讀經提醒.ics";
   document.body.appendChild(a); a.click(); a.remove();
 };
 $("gcalBtn").onclick = () => {
