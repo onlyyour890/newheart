@@ -415,6 +415,19 @@ $("gcalBtn").onclick = () => {
   window.open("https://calendar.google.com/calendar/render?" + q, "_blank", "noopener");
 };
 
+// ---- 自動換日：網頁留在背景過夜，切回來時日期變了，就自動跳到今天 ----
+let shownDate = toYMD(new Date());
+function checkNewDay() {
+  const now = toYMD(new Date());
+  if (now === shownDate) return;
+  shownDate = now;
+  if (!$("home").hidden) { viewDay = null; showHome(); window.scrollTo(0, 0); }
+}
+document.addEventListener("visibilitychange", () => { if (!document.hidden) checkNewDay(); });
+window.addEventListener("focus", checkNewDay);
+window.addEventListener("pageshow", checkNewDay);
+setInterval(checkNewDay, 60000); // 開著網頁跨過午夜也會換
+
 // 已經從主畫面圖示打開的人，不用再看「放到主畫面」的說明
 if (matchMedia("(display-mode: standalone)").matches || navigator.standalone) $("installTip").hidden = true;
 // 沒網路也能打開
