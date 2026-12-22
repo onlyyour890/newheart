@@ -4,6 +4,7 @@
 
 👉 https://onlyyour890.github.io/newheart/
 
+- 首頁可以查經文（例：約3:16、詩篇23）；點經文可以複製，自動帶出處。
 - 讀經進度只存在讀者自己手機的瀏覽器裡，不會上傳。
 - 可以加到手機主畫面，像 App 一樣使用，沒網路也能讀。
 - 經文：和合本（神版），公眾領域；文字來源 [open-bibles](https://github.com/seven1m/open-bibles)。

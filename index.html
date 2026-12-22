@@ -101,7 +101,15 @@
   .sched .r button { flex: 1; text-align: left; border: none; padding: 0; background: none; }
   footer { margin-top: 20px; }
   [hidden] { display: none !important; }
-.h1sub{font-weight:500;font-size:.72em;color:#6b7a72}
+.vs[data-k] { cursor: pointer; -webkit-tap-highlight-color: transparent; }
+  .vs.sel { background: #cfe6da; border-radius: 4px; }
+  input[type=search] { font: inherit; width: 100%; padding: 8px 10px; border: 1px solid var(--line); border-radius: 10px; background: #fff; }
+  .lrow { display: flex; gap: 8px; margin-top: 8px; }
+  .lrow select { flex: 1; min-width: 0; }
+  .copybar { position: fixed; left: 0; right: 0; bottom: 0; z-index: 40; display: flex; gap: 8px; align-items: center; justify-content: center;
+    background: var(--card); border-top: 1px solid var(--line); padding: 10px 12px calc(10px + env(safe-area-inset-bottom)); }
+  body.picking main { padding-bottom: 110px; }
+  .h1sub{font-weight:500;font-size:.72em;color:#6b7a72}
 </style>
 </head>
 <body>
@@ -110,6 +118,17 @@
     <h1>📖 新心<span class="h1sub">｜每日讀經</span></h1>
     <button id="changePlan" class="link" hidden>⚙️ 設定</button>
   </header>
+
+  <!-- 查經文：只放在首頁（選讀法那頁） -->
+  <div id="lookup" class="card">
+    <form id="lookupForm">
+      <input id="lookupInput" type="search" enterkeyhint="search" autocomplete="off" aria-label="查經文" placeholder="🔍 查經文：約3:16、詩篇23">
+    </form>
+    <div class="lrow"><select id="lookBook" aria-label="書卷"></select><select id="lookCh" aria-label="章"></select></div>
+    <p id="lookupMsg" class="muted" style="margin:8px 0 0" hidden></p>
+    <div id="lookupResult"></div>
+    <button id="lookupClose" class="link" hidden>收起查到的經文</button>
+  </div>
 
   <!-- 選讀法 -->
   <!-- 今日經文卡入口：首頁和今天的經文都看得到 -->
@@ -121,7 +140,9 @@
   <section id="setup" hidden>
     <div class="card plans">
       <p id="welcome" class="muted" style="margin-top:0">歡迎！選好讀法後，之後每次打開就是當天要讀的經文。</p>
-      <h2 style="margin-top:0;font-size:20px">選一種讀法</h2>
+      <h2 style="margin-top:0;font-size:20px">你從哪一天開始讀？</h2>
+      <div class="field" style="margin-top:0"><input id="startDate" type="date" aria-label="開始讀經的日期"><p class="muted" style="margin:6px 0 0">每個人可以不一樣，選的那天就是你的第 1 天。</p></div>
+      <h2 style="font-size:20px">選一種讀法</h2>
       <label class="opt"><input type="radio" name="plan" value="year" checked> <b>一年讀完全本</b><br><span class="muted">照書卷順序，365 天，每天 3～4 章</span></label>
       <label class="opt"><input type="radio" name="plan" value="nt90"> <b>90 天讀完新約</b><br><span class="muted">從馬太福音到啟示錄，每天約 3 章</span></label>
       <label class="opt"><input type="radio" name="plan" value="custom"> <b>自己規劃</b><br><span class="muted">選書卷範圍，每天讀幾章或幾天讀完</span></label>
@@ -143,7 +164,6 @@
         <p id="customInfo" class="muted"></p>
       </div>
 
-      <div class="field"><label for="startDate">哪一天開始</label><input id="startDate" type="date"></div>
       <button id="startBtn" class="primary" style="width:100%;padding:12px">開始讀</button>
       <button id="cancelSetup" style="width:100%;padding:10px;margin-top:8px">不換了，回今天的經文</button>
     </div>
@@ -220,6 +240,12 @@
     </footer>
   </section>
 </main>
+
+<div id="copyBar" class="copybar" hidden>
+  <span id="copyCount" class="muted" aria-live="polite"></span>
+  <button id="copyBtn" class="primary">複製</button>
+  <button id="copyCancel">取消</button>
+</div>
 
 <!-- 今日經文卡（全螢幕） -->
 <div id="cardModal" class="modal" hidden role="dialog" aria-modal="true" aria-label="今日經文卡">
@@ -319,7 +345,8 @@ const verseUrl = (b, c) => `https://www.biblegateway.com/passage/?search=${encod
 
 // ---- 選讀法畫面 ----
 function showSetup() {
-  $("home").hidden = true; $("setup").hidden = false;
+  $("home").hidden = true; $("setup").hidden = false; $("lookup").hidden = false;
+  picked.clear(); paintPicked();
   $("changePlan").hidden = !state;
   $("cancelSetup").hidden = !state; // 第一次來還沒有讀法，沒有「回今天」可回
   $("welcome").hidden = !!state;
@@ -397,6 +424,7 @@ $("cancelSetup").onclick = showHome;
 // ---- 主畫面 ----
 function showHome() {
   $("setup").hidden = true; $("home").hidden = false; $("changePlan").hidden = false;
+  if (!$("lookup").hidden) { $("lookupInput").value = ""; clearLookup(); $("lookup").hidden = true; } // 進度頁不放查經文
   cache = allChapters(state.plan);
   const D = state.plan.days, t = todayIdx();
   if (viewDay === null) viewDay = Math.min(Math.max(t, 0), D - 1);
@@ -437,26 +465,7 @@ function showHome() {
     const verses = ((window.BIBLE || [])[b] || [])[c - 1];
     const start = ttsQueue.length;
     ttsQueue.push({ text: `${BOOKS[b][0]}，第${c}章。`, id: `h-${ci}` });
-    // 分段與詩歌換行（位置來自公眾領域的新標點和合本，文字不變）
-    const fm = ((window.FMT || [])[b] || [])[c - 1] || { p: [], q: [], c: {} };
-    const P = new Set(fm.p), Q = new Set(fm.q);
-    let body = "", open = null;
-    (verses || []).forEach((v, i) => {
-      if (!v) return;
-      const n = i + 1, kind = Q.has(n) ? "q" : "p";
-      if (open !== kind || P.has(n)) { if (open) body += "</div>"; body += `<div class="${kind === "q" ? "poem" : "para"}">`; open = kind; }
-      ttsQueue.push({ text: v, id: `v-${ci}-${i}` });
-      const num = `<sup>${n}</sup>`;
-      if (kind === "q") {
-        let last = 0;
-        const lines = [...(fm.c[n] || []), v.length].map((cp, li) => {
-          const s = v.slice(last, cp); last = cp;
-          return `<span class="ln">${li === 0 ? num : ""}${s}</span>`;
-        }).join("");
-        body += `<span class="vs qv" id="v-${ci}-${i}">${lines}</span>`;
-      } else body += `<span class="vs" id="v-${ci}-${i}">${num}${v}</span>`;
-    });
-    if (open) body += "</div>";
+    const body = chapterBody(b, c, i => `v-${ci}-${i}`, (v, id) => ttsQueue.push({ text: v, id }));
     const text = verses
       ? `<div class="text">${body}</div>`
       : `<p class="pending">經文載入失敗，<a href="${verseUrl(b, c)}" target="_blank" rel="noopener">到 Bible Gateway 看這章 ↗</a></p>`;
@@ -472,11 +481,38 @@ function showHome() {
   $("doneBtn").classList.toggle("is-done", isDone);
   $("doneBtn").classList.toggle("primary", !isDone);
 
+  paintPicked();
+
   // 完整進度表
   $("sched").innerHTML = Array.from({ length: D }, (_, i) =>
     `<div class="r${i === t ? " today" : ""}"><input type="checkbox" data-i="${i}" ${done.has(i) ? "checked" : ""} aria-label="第 ${i + 1} 天讀完">` +
     `<span class="d">${i + 1}. ${addDays(state.plan.start, i).slice(5).replace("-", "/")}</span>` +
     `<button data-go="${i}">${label(chaptersOf(i))}</button></div>`).join("");
+}
+// 一章的經文（分段與詩歌換行；位置來自公眾領域的新標點和合本，文字不變）
+function chapterBody(b, c, idOf, onVerse) {
+  const verses = ((window.BIBLE || [])[b] || [])[c - 1];
+  const fm = ((window.FMT || [])[b] || [])[c - 1] || { p: [], q: [], c: {} };
+  const P = new Set(fm.p), Q = new Set(fm.q);
+  let body = "", open = null;
+  (verses || []).forEach((v, i) => {
+    if (!v) return;
+    const n = i + 1, kind = Q.has(n) ? "q" : "p";
+    if (open !== kind || P.has(n)) { if (open) body += "</div>"; body += `<div class="${kind === "q" ? "poem" : "para"}">`; open = kind; }
+    const id = idOf(i), attr = `id="${id}" data-k="${b}:${c}:${n}"`;
+    if (onVerse) onVerse(v, id);
+    const num = `<sup>${n}</sup>`;
+    if (kind === "q") {
+      let last = 0;
+      const lines = [...(fm.c[n] || []), v.length].map((cp, li) => {
+        const t = v.slice(last, cp); last = cp;
+        return `<span class="ln">${li === 0 ? num : ""}${t}</span>`;
+      }).join("");
+      body += `<span class="vs qv" ${attr}>${lines}</span>`;
+    } else body += `<span class="vs" ${attr}>${num}${v}</span>`;
+  });
+  if (open) body += "</div>";
+  return body;
 }
 function toggle(i, on) {
   const s = new Set(state.done);
@@ -484,13 +520,107 @@ function toggle(i, on) {
   state.done = [...s].sort((a, b) => a - b); save();
 }
 $("doneBtn").onclick = () => { toggle(viewDay, !state.done.includes(viewDay)); showHome(); };
-$("prev").onclick = () => { viewDay--; showHome(); };
-$("next").onclick = () => { viewDay++; showHome(); };
+$("prev").onclick = () => { picked.clear(); viewDay--; showHome(); };
+$("next").onclick = () => { picked.clear(); viewDay++; showHome(); };
 $("backToday").onclick = () => { viewDay = todayIdx(); showHome(); };
 $("sched").addEventListener("click", e => {
   if (e.target.dataset.i !== undefined) { toggle(+e.target.dataset.i, e.target.checked); showHome(); }
   if (e.target.dataset.go !== undefined) { viewDay = +e.target.dataset.go; showHome(); window.scrollTo({ top: 0, behavior: "smooth" }); }
 });
+
+// ---- 查經文 ----
+// 常用簡寫，順序和 BOOKS 一樣
+const ABBR = "創 出 利 民 申 書 士 得 撒上 撒下 王上 王下 代上 代下 拉 尼 斯 伯 詩 箴 傳 歌 賽 耶 哀 結 但 何 珥 摩 俄 拿 彌 鴻 哈 番 該 亞 瑪 太 可 路 約 徒 羅 林前 林後 加 弗 腓 西 帖前 帖後 提前 提後 多 門 來 雅 彼前 彼後 約一 約二 約三 猶 啟".split(" ");
+function lookupSay(msg) { $("lookupMsg").textContent = msg; $("lookupMsg").hidden = !msg; }
+function clearLookup(msg) {
+  $("lookupResult").innerHTML = ""; $("lookupClose").hidden = true; lookupSay(msg || "");
+  picked.clear(); paintPicked();
+}
+// 看得懂「約3:16」「約翰福音 3章16-18節」「詩篇23篇」；看不懂就回 null
+function parseRef(text) {
+  const t = text.normalize("NFKC").replace(/\s+/g, "").replace(/第/g, "");
+  const m = t.match(/^(\D+?)(?:(\d+)(?:[章篇]?[::.]?(\d+)(?:[-~–到至](\d+))?)?[章篇節]?)?$/);
+  if (!m) return null;
+  let b = BOOKS.findIndex(x => x[0] === m[1]);
+  if (b < 0) b = ABBR.indexOf(m[1]);
+  if (b < 0) return null;
+  let c = +(m[2] || 1), a = +(m[3] || 0), z = +(m[4] || m[3] || 0);
+  if (BOOKS[b][2] === 1 && m[2] && !m[3] && c > 1) { a = z = c; c = 1; } // 只有一章的書卷：「猶3」是第 3 節
+  return { b, c, a, z };
+}
+function showPassage(b, c, a, z) {
+  const verses = ((window.BIBLE || [])[b] || [])[c - 1];
+  const name = `${BOOKS[b][0]} 第 ${c} 章`;
+  if (!verses) { clearLookup(c > BOOKS[b][2] || c < 1 ? `${BOOKS[b][0]}只有 ${BOOKS[b][2]} 章。` : "經文載入失敗，請重新整理網頁。"); return; }
+  if (a > verses.length) { clearLookup(`${name}只有 ${verses.length} 節。`); return; }
+  $("lookBook").value = b; fillCh($("lookCh"), b, "first"); $("lookCh").value = c;
+  lookupSay("點經文可以複製，可以多點幾節。");
+  $("lookupClose").hidden = false;
+  $("lookupResult").innerHTML = `<div class="ch"><h3>${name}</h3><div class="text">${chapterBody(b, c, i => `l-${i}`)}</div></div>`;
+  picked.clear();
+  if (a) for (let n = a; n <= Math.min(Math.max(z, a), verses.length); n++) if (verses[n - 1]) picked.add(`${b}:${c}:${n}`);
+  paintPicked();
+  if (a) document.querySelector(`#lookupResult [data-k="${b}:${c}:${a}"]`)?.scrollIntoView({ block: "center" });
+}
+$("lookBook").innerHTML = BOOKS.map((b, i) => `<option value="${i}">${b[0]}</option>`).join("");
+fillCh($("lookCh"), 0, "first");
+$("lookBook").addEventListener("change", () => { fillCh($("lookCh"), +$("lookBook").value, "first"); showPassage(+$("lookBook").value, 1); });
+$("lookCh").addEventListener("change", () => showPassage(+$("lookBook").value, +$("lookCh").value));
+$("lookupForm").onsubmit = e => {
+  e.preventDefault();
+  const r = parseRef($("lookupInput").value);
+  if (!r) { clearLookup("看不懂這個寫法。試試「約3:16」或「詩篇23」。"); return; }
+  $("lookupInput").blur();
+  showPassage(r.b, r.c, r.a, r.z);
+};
+
+$("lookupClose").onclick = () => { $("lookupInput").value = ""; clearLookup(); $("lookup").scrollIntoView({ block: "nearest" }); };
+
+// ---- 點經文複製 ----
+const picked = new Set(); // "書:章:節"
+function paintPicked() {
+  document.querySelectorAll(".vs[data-k]").forEach(e => e.classList.toggle("sel", picked.has(e.dataset.k)));
+  $("copyBar").hidden = picked.size === 0;
+  document.body.classList.toggle("picking", picked.size > 0);
+  $("copyCount").textContent = `已選 ${picked.size} 節`;
+  $("copyBtn").textContent = "複製";
+}
+// 同一章的節合在一起，出處寫成「約翰福音 3:16-18,21」
+function pickedText() {
+  const list = [...picked].map(k => k.split(":").map(Number)).sort((x, y) => x[0] - y[0] || x[1] - y[1] || x[2] - y[2]);
+  const groups = [];
+  for (const [b, c, n] of list) {
+    let g = groups[groups.length - 1];
+    if (!g || g.b !== b || g.c !== c) groups.push(g = { b, c, ns: [] });
+    g.ns.push(n);
+  }
+  return groups.map(g => {
+    const runs = [];
+    for (const n of g.ns) { const r = runs[runs.length - 1]; if (r && r[1] === n - 1) r[1] = n; else runs.push([n, n]); }
+    const ref = runs.map(([a, z]) => z > a ? `${a}-${z}` : a).join(",");
+    return `${g.ns.map(n => window.BIBLE[g.b][g.c - 1][n - 1]).join("")}\n（${BOOKS[g.b][0]} ${g.c}:${ref}）`;
+  }).join("\n\n");
+}
+async function copyText(t) {
+  try { await navigator.clipboard.writeText(t); return true; } catch (e) {}
+  const box = document.createElement("textarea"); // 舊瀏覽器的備用做法
+  box.value = t; box.setAttribute("readonly", ""); box.style.position = "fixed"; box.style.opacity = "0";
+  document.body.appendChild(box); box.select();
+  const ok = document.execCommand("copy"); box.remove();
+  return ok;
+}
+document.addEventListener("click", e => {
+  const v = e.target.closest(".vs[data-k]");
+  if (!v || String(getSelection())) return; // 正在長按框選文字時不打擾
+  picked.has(v.dataset.k) ? picked.delete(v.dataset.k) : picked.add(v.dataset.k);
+  paintPicked();
+});
+$("copyCancel").onclick = () => { picked.clear(); paintPicked(); };
+$("copyBtn").onclick = async () => {
+  if (!await copyText(pickedText())) { $("copyCount").textContent = "複製失敗，請長按經文複製"; return; }
+  $("copyBtn").textContent = "✓ 已複製";
+  setTimeout(() => { picked.clear(); paintPicked(); }, 900);
+};
 
 // 第一次打開：先到首頁選讀法；選過之後，打開就直接是今天的經文
 state ? showHome() : showSetup();
