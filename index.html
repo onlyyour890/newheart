@@ -119,17 +119,6 @@
     <button id="changePlan" class="link" hidden>⚙️ 設定</button>
   </header>
 
-  <!-- 查經文：只放在首頁（選讀法那頁） -->
-  <div id="lookup" class="card">
-    <form id="lookupForm">
-      <input id="lookupInput" type="search" enterkeyhint="search" autocomplete="off" aria-label="查經文" placeholder="🔍 查經文：約3:16、詩篇23">
-    </form>
-    <div class="lrow"><select id="lookBook" aria-label="書卷"></select><select id="lookCh" aria-label="章"></select></div>
-    <p id="lookupMsg" class="muted" style="margin:8px 0 0" hidden></p>
-    <div id="lookupResult"></div>
-    <button id="lookupClose" class="link" hidden>收起查到的經文</button>
-  </div>
-
   <!-- 選讀法 -->
   <!-- 今日經文卡入口：首頁和今天的經文都看得到 -->
   <button id="cardEntry" class="card cardentry">
@@ -141,7 +130,7 @@
     <div class="card plans">
       <p id="welcome" class="muted" style="margin-top:0">歡迎！選好讀法後，之後每次打開就是當天要讀的經文。</p>
       <h2 style="margin-top:0;font-size:20px">你從哪一天開始讀？</h2>
-      <div class="field" style="margin-top:0"><input id="startDate" type="date" aria-label="開始讀經的日期"><p class="muted" style="margin:6px 0 0">每個人可以不一樣，選的那天就是你的第 1 天。</p></div>
+      <div class="field" style="margin-top:0"><input id="startDate" type="date" aria-label="開始讀經的日期"></div>
       <h2 style="font-size:20px">選一種讀法</h2>
       <label class="opt"><input type="radio" name="plan" value="year" checked> <b>一年讀完全本</b><br><span class="muted">照書卷順序，365 天，每天 3～4 章</span></label>
       <label class="opt"><input type="radio" name="plan" value="nt90"> <b>90 天讀完新約</b><br><span class="muted">從馬太福音到啟示錄，每天約 3 章</span></label>
@@ -168,6 +157,17 @@
       <button id="cancelSetup" style="width:100%;padding:10px;margin-top:8px">不換了，回今天的經文</button>
     </div>
   </section>
+
+  <!-- 查經文：只放在首頁（選讀法那頁） -->
+  <div id="lookup" class="card">
+    <form id="lookupForm">
+      <input id="lookupInput" type="search" enterkeyhint="search" autocomplete="off" aria-label="查經文" placeholder="🔍 查經文：約3:16、詩篇23">
+    </form>
+    <div class="lrow"><select id="lookBook" aria-label="書卷"></select><select id="lookCh" aria-label="章"></select></div>
+    <p id="lookupMsg" class="muted" style="margin:8px 0 0" hidden></p>
+    <div id="lookupResult"></div>
+    <button id="lookupClose" class="link" hidden>收起查到的經文</button>
+  </div>
 
   <!-- 主畫面 -->
   <section id="home" hidden>
