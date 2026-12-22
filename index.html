@@ -6,6 +6,13 @@
 <title>新心｜每日讀經</title>
 <meta name="description" content="打開就是今天的經文，和合本全文，自己設定每天讀幾章。">
 <meta name="theme-color" content="#3d6b5a">
+<meta property="og:type" content="website">
+<meta property="og:title" content="新心｜每日讀經">
+<meta property="og:description" content="打開就是今天的經文，和合本全文，自己設定每天讀幾章。">
+<meta property="og:url" content="https://onlyyour890.github.io/newheart/">
+<meta property="og:image" content="https://onlyyour890.github.io/newheart/og.png">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="icon" href="icon-192.png">
 <link rel="apple-touch-icon" href="apple-touch-icon.png">
@@ -30,6 +37,11 @@
   button.primary { background: var(--accent); color: #fff; border-color: var(--accent); }
   button.link { border: none; background: none; color: var(--accent); padding: 4px 6px; text-decoration: underline; }
   button:focus-visible, a:focus-visible, input:focus-visible, select:focus-visible { outline: 3px solid #9cc3b1; outline-offset: 2px; }
+  button.link, .rates button, .sched .r button { min-height: 44px; }
+  summary { padding: 9px 0; }
+  details.card > summary { margin: -9px 0; }
+  details.card[open] > summary { margin-bottom: 0; }
+  .sched .chk { display: flex; align-items: center; justify-content: center; width: 44px; height: 44px; flex-shrink: 0; cursor: pointer; }
   .bar { height: 10px; background: var(--accent-soft); border-radius: 99px; overflow: hidden; margin: 8px 0 4px; }
   .bar > div { height: 100%; background: var(--accent); border-radius: 99px; transition: width .3s; }
   .notice { background: var(--warn); border-color: var(--warn-line); }
@@ -94,9 +106,9 @@
   select, input[type=number], input[type=date] { font: inherit; padding: 8px 10px; border: 1px solid var(--line); border-radius: 10px; background: #fff; width: 100%; }
   .twocol { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
   .sched { max-height: 420px; overflow: auto; margin-top: 8px; }
-  .sched .r { display: flex; align-items: center; gap: 10px; padding: 6px 4px; border-bottom: 1px solid var(--line); font-size: 15px; }
+  .sched .r { display: flex; align-items: center; gap: 6px; padding: 0; border-bottom: 1px solid var(--line); font-size: 15px; }
   .sched .r.today { background: var(--accent-soft); border-radius: 8px; }
-  .sched .r input { width: 20px; height: 20px; accent-color: var(--accent); }
+  .sched .r input { width: 24px; height: 24px; margin: 0; accent-color: var(--accent); }
   .sched .r .d { color: var(--muted); width: 120px; flex-shrink: 0; }
   .sched .r button { flex: 1; text-align: left; border: none; padding: 0; background: none; }
   footer { margin-top: 20px; }
@@ -485,7 +497,7 @@ function showHome() {
 
   // 完整進度表
   $("sched").innerHTML = Array.from({ length: D }, (_, i) =>
-    `<div class="r${i === t ? " today" : ""}"><input type="checkbox" data-i="${i}" ${done.has(i) ? "checked" : ""} aria-label="第 ${i + 1} 天讀完">` +
+    `<div class="r${i === t ? " today" : ""}"><label class="chk"><input type="checkbox" data-i="${i}" ${done.has(i) ? "checked" : ""} aria-label="第 ${i + 1} 天讀完"></label>` +
     `<span class="d">${i + 1}. ${addDays(state.plan.start, i).slice(5).replace("-", "/")}</span>` +
     `<button data-go="${i}">${label(chaptersOf(i))}</button></div>`).join("");
 }
