@@ -52,6 +52,29 @@
   #playInfo { margin-top: 6px; }
   .chplay { font-size: 14px; font-weight: 400; }
   .vs.now { background: #fff1bf; border-radius: 4px; }
+  .cardentry { width: 100%; display: flex; align-items: center; gap: 14px; text-align: left; cursor: pointer;
+    background: linear-gradient(135deg, #fffaf0, #f3ece0); }
+  .ce-icon { font-size: 30px; }
+  .modal { position: fixed; inset: 0; background: rgba(30, 40, 35, .72); display: flex; align-items: center; justify-content: center; z-index: 50; padding: 20px; }
+  .modal-inner { width: 100%; max-width: 380px; text-align: center; }
+  .vcard { position: relative; width: 100%; aspect-ratio: 4 / 5; perspective: 1200px; cursor: pointer; }
+  .vface { position: absolute; inset: 0; border-radius: 20px; backface-visibility: hidden; -webkit-backface-visibility: hidden;
+    transition: transform .8s ease; display: flex; flex-direction: column; align-items: center; justify-content: center; padding: 28px; }
+  .vback { background: radial-gradient(circle at 50% 35%, #4f8770, #2f5546); color: #faf7f2; border: 6px solid #e7d7b4; }
+  .vb-deco { font-size: 44px; color: #e7d7b4; }
+  .vb-title { font-size: 28px; font-weight: 700; margin: 10px 0 6px; letter-spacing: 4px; }
+  .vb-hint { opacity: .8; font-size: 15px; }
+  .vfront { background: #faf7f2; color: var(--ink); border: 6px solid #3d6b5a; transform: rotateY(180deg); }
+  .vcard.flipped .vback { transform: rotateY(-180deg); }
+  .vcard.flipped .vfront { transform: rotateY(0); }
+  .vc-date { color: var(--muted); font-size: 14px; margin-bottom: 14px; }
+  .vc-text { font-size: 21px; line-height: 1.8; font-weight: 600; }
+  .vc-text.long { font-size: 17px; }
+  .vc-ref { color: var(--accent); margin-top: 14px; font-size: 16px; }
+  .vc-brand { position: absolute; bottom: 14px; font-size: 12px; color: var(--muted); letter-spacing: 2px; }
+  .vc-note { color: #f3efe6; font-size: 14px; min-height: 1.2em; margin: 12px 0 8px; }
+  .modal-btns { display: flex; gap: 10px; }
+  .modal-btns button { flex: 1; padding: 12px; }
   .para { margin: 0 0 14px; }
   .poem { margin: 0 0 14px; }
   .qv, .ln { display: block; }
@@ -88,6 +111,12 @@
   </header>
 
   <!-- 選讀法 -->
+  <!-- 今日經文卡入口：首頁和今天的經文都看得到 -->
+  <button id="cardEntry" class="card cardentry">
+      <span class="ce-icon">🎁</span>
+      <span><b id="ceTitle">翻開今天的經文卡</b><br><span id="ceSub" class="muted">每天一句，給你今天的盼望</span></span>
+  </button>
+
   <section id="setup" hidden>
     <div class="card plans">
       <p id="welcome" class="muted" style="margin-top:0">歡迎！選好讀法後，之後每次打開就是當天要讀的經文。</p>
@@ -156,6 +185,10 @@
           <button id="playBtn" class="primary">▶ 播放今天的經文</button>
           <button id="stopBtn" hidden>⏹ 停止</button>
         </div>
+        <div class="rates" role="group" aria-label="朗讀聲音">
+          <span class="muted">聲音</span>
+          <button data-gender="f">女聲</button><button data-gender="m">男聲</button>
+        </div>
         <div class="rates" role="group" aria-label="朗讀速度">
           <span class="muted">速度</span>
           <button data-rate="1">1</button><button data-rate="1.25">1.25</button><button data-rate="1.5">1.5</button><button data-rate="1.75">1.75</button><button data-rate="2">2</button>
@@ -187,9 +220,34 @@
   </section>
 </main>
 
+<!-- 今日經文卡（全螢幕） -->
+<div id="cardModal" class="modal" hidden role="dialog" aria-modal="true" aria-label="今日經文卡">
+  <div class="modal-inner">
+    <div id="vcard" class="vcard">
+      <div class="vface vback">
+        <div class="vb-deco">✦</div>
+        <div class="vb-title">今日經文卡</div>
+        <div class="vb-hint">點一下翻開</div>
+      </div>
+      <div class="vface vfront">
+        <div id="vcDate" class="vc-date"></div>
+        <div id="vcText" class="vc-text"></div>
+        <div id="vcRef" class="vc-ref"></div>
+        <div class="vc-brand">新心・今日經文卡</div>
+      </div>
+    </div>
+    <p id="vcNote" class="vc-note"></p>
+    <div class="modal-btns">
+      <button id="vcSave" class="primary" hidden>📷 存成圖片</button>
+      <button id="vcClose">關閉</button>
+    </div>
+  </div>
+</div>
+
 <script src="bible.js"></script>
 <script src="format.js"></script>
 <script src="data.js"></script>
+<script src="cards.js"></script>
 <script>
 const BOOKS = [
   ["創世記","Genesis",50],["出埃及記","Exodus",40],["利未記","Leviticus",27],["民數記","Numbers",36],["申命記","Deuteronomy",34],
@@ -474,9 +532,19 @@ $("gcalBtn").onclick = () => {
 };
 
 // ---- 朗讀：用手機內建的中文語音念經文（不用錄音檔，網站不會變大）----
+// 男聲：手機內建的中文男聲名字（iPhone／Mac 的 Li-Mu、Windows／Edge 的 Yunjhe、Kangkang 等）
+const MALE_VOICE = /Li-?Mu|Yun ?jhe|Kangkang|Yunxi|Yunyang|Yunjian|Yunfeng|Yunhao|Yunze|Zhiwei|\bmale\b|男/i;
+let ttsGender = localStorage.getItem("bible-helper-voice") || "f";
+function zhVoices() {
+  // 只用國語：香港的 zh-HK 多半是粵語，放最後
+  const rank = v => /TW/i.test(v.lang) ? 0 : /HK|yue/i.test(v.lang) ? 9 : 1;
+  return TTS.getVoices().filter(v => /^(zh|cmn|yue)/i.test(v.lang)).sort((a, b) => rank(a) - rank(b));
+}
+const maleVoices = () => zhVoices().filter(v => MALE_VOICE.test(v.name) && !/HK|yue/i.test(v.lang));
 function pickVoice() {
-  const vs = TTS.getVoices();
-  return vs.find(v => /zh[-_]TW/i.test(v.lang)) || vs.find(v => /zh[-_]HK/i.test(v.lang)) || vs.find(v => /^zh/i.test(v.lang)) || null;
+  const all = zhVoices(), male = maleVoices(), female = all.filter(v => !male.includes(v) && !MALE_VOICE.test(v.name));
+  if (ttsGender === "m" && male.length) return male[0];
+  return female[0] || all[0] || null;
 }
 function markNow(id) {
   document.querySelectorAll(".vs.now").forEach(e => e.classList.remove("now"));
@@ -488,7 +556,8 @@ function markNow(id) {
 function playUI() {
   $("playBtn").textContent = ttsPlaying ? "⏸ 暫停" : ttsPos > 0 ? "▶ 繼續" : "▶ 播放今天的經文";
   $("stopBtn").hidden = !ttsPlaying && ttsPos === 0;
-  document.querySelectorAll(".rates button").forEach(b => b.classList.toggle("on", +b.dataset.rate === ttsRate));
+  document.querySelectorAll(".rates button[data-rate]").forEach(b => b.classList.toggle("on", +b.dataset.rate === ttsRate));
+  document.querySelectorAll(".rates button[data-gender]").forEach(b => b.classList.toggle("on", b.dataset.gender === ttsGender));
 }
 function speakNext() {
   if (!ttsPlaying) return;
@@ -523,7 +592,13 @@ if (TTS) {
     playUI(); speakNext();
   };
   $("stopBtn").onclick = stopTTS;
-  document.querySelectorAll(".rates button").forEach(b => b.onclick = () => {
+  document.querySelectorAll(".rates button[data-gender]").forEach(b => b.onclick = () => {
+    ttsGender = b.dataset.gender; localStorage.setItem("bible-helper-voice", ttsGender); playUI();
+    $("playInfo").textContent = ttsGender === "m" && !maleVoices().length
+      ? "這支手機沒有內建中文男聲，先用女聲念。可以到手機設定的「朗讀內容」或「文字轉語音」看看能不能下載中文男聲。" : "";
+    if (ttsPlaying) { restartTTS(); speakNext(); }
+  });
+  document.querySelectorAll(".rates button[data-rate]").forEach(b => b.onclick = () => {
     ttsRate = +b.dataset.rate; localStorage.setItem("bible-helper-rate", ttsRate); playUI();
     if (ttsPlaying) { restartTTS(); speakNext(); } // 從同一節用新速度重念
   });
@@ -535,6 +610,98 @@ if (TTS) {
   playUI();
 }
 
+// ---- 今日經文卡：每天一句；同一天再打開還是同一句；150 句看完一輪才重新洗牌 ----
+const CARDS = window.CARDS || [];
+const CKEY = "bible-helper-cards";
+function shuffled(n, avoidFirst) {
+  const a = Array.from({ length: n }, (_, i) => i);
+  for (let i = n - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [a[i], a[j]] = [a[j], a[i]]; }
+  if (avoidFirst !== undefined && a[0] === avoidFirst && n > 1) [a[0], a[1]] = [a[1], a[0]]; // 新一輪第一張不要跟昨天一樣
+  return a;
+}
+const cardState = () => JSON.parse(localStorage.getItem(CKEY) || "null");
+function todayCard(draw) {
+  const today = toYMD(new Date());
+  let s = cardState();
+  if (s && s.day === today) return CARDS[s.idx];
+  if (!draw) return null;
+  if (!s || !s.order || s.order.length !== CARDS.length) s = { order: shuffled(CARDS.length), pos: 0 };
+  if (s.pos >= s.order.length) { s.order = shuffled(CARDS.length, s.idx); s.pos = 0; }
+  s.idx = s.order[s.pos++]; s.day = today;
+  localStorage.setItem(CKEY, JSON.stringify(s));
+  return CARDS[s.idx];
+}
+function cardEntryUI() {
+  const c = todayCard(false);
+  $("ceTitle").textContent = c ? "今天的經文卡" : "翻開今天的經文卡";
+  $("ceSub").textContent = c ? `${c.r}・點一下再看一次` : "每天一句，給你今天的盼望";
+}
+function fillCard(c) {
+  $("vcDate").textContent = fmt(toYMD(new Date()));
+  $("vcText").textContent = c.t;
+  $("vcText").classList.toggle("long", c.t.length > 50);
+  $("vcRef").textContent = c.r;
+}
+function openCard() {
+  const c = todayCard(false);
+  $("cardModal").hidden = false;
+  $("vcard").classList.toggle("flipped", !!c);
+  $("vcSave").hidden = !c;
+  $("vcNote").textContent = c ? "今天的經文卡已經翻開了，明天會有新的一句。" : "";
+  if (c) fillCard(c);
+}
+$("cardEntry").onclick = openCard;
+$("vcard").onclick = () => {
+  if ($("vcard").classList.contains("flipped")) return;
+  const c = todayCard(true);
+  fillCard(c);
+  $("vcard").classList.add("flipped");
+  clearTimeout(window.__flipT);
+  window.__flipT = setTimeout(() => { if ($("cardModal").hidden) return; $("vcSave").hidden = false; $("vcNote").textContent = "願這句話陪你度過今天。"; }, 700);
+  cardEntryUI();
+};
+$("vcClose").onclick = () => { clearTimeout(window.__flipT); $("cardModal").hidden = true; };
+$("cardModal").onclick = e => { if (e.target === $("cardModal")) $("cardModal").hidden = true; };
+document.addEventListener("keydown", e => { if (e.key === "Escape") $("cardModal").hidden = true; });
+
+// 存成圖片：畫一張 1080×1350 的卡片，手機上用「分享」存到相簿或傳 LINE
+function wrapText(ctx, text, maxW) {
+  const noStart = "，。、；：？！」』）》〉…";
+  const lines = []; let line = "";
+  for (const ch of text) {
+    if (ctx.measureText(line + ch).width > maxW && line && !noStart.includes(ch)) { lines.push(line); line = ch; }
+    else line += ch;
+  }
+  if (line) lines.push(line);
+  return lines;
+}
+async function saveCardImage() {
+  const c = todayCard(false); if (!c) return;
+  const W = 1080, H = 1350, cv = document.createElement("canvas"); cv.width = W; cv.height = H;
+  const ctx = cv.getContext("2d"), font = '"PingFang TC","Noto Sans TC","Microsoft JhengHei",sans-serif';
+  ctx.fillStyle = "#faf7f2"; ctx.fillRect(0, 0, W, H);
+  ctx.strokeStyle = "#3d6b5a"; ctx.lineWidth = 18; ctx.strokeRect(40, 40, W - 80, H - 80);
+  ctx.strokeStyle = "#e7d7b4"; ctx.lineWidth = 4; ctx.strokeRect(70, 70, W - 140, H - 140);
+  ctx.textAlign = "center"; ctx.fillStyle = "#77716a"; ctx.font = `34px ${font}`;
+  ctx.fillText(fmt(toYMD(new Date())), W / 2, 190);
+  const size = c.t.length > 50 ? 50 : 60;
+  ctx.font = `600 ${size}px ${font}`; ctx.fillStyle = "#2b2a28";
+  const lines = wrapText(ctx, c.t, W - 260), lh = size * 1.7;
+  let y = H / 2 - (lines.length * lh) / 2 + size / 2 - 30;
+  for (const l of lines) { ctx.fillText(l, W / 2, y); y += lh; }
+  ctx.fillStyle = "#3d6b5a"; ctx.font = `40px ${font}`; ctx.fillText(c.r, W / 2, y + 40);
+  ctx.fillStyle = "#77716a"; ctx.font = `30px ${font}`; ctx.fillText("新心・今日經文卡", W / 2, H - 120);
+  const blob = await new Promise(r => cv.toBlob(r, "image/png"));
+  const file = new File([blob], `今日經文卡_${toYMD(new Date())}.png`, { type: "image/png" });
+  if (navigator.canShare && navigator.canShare({ files: [file] })) {
+    try { await navigator.share({ files: [file], title: "今日經文卡" }); return; } catch (e) { if (e.name === "AbortError") return; }
+  }
+  const a = document.createElement("a"); a.href = URL.createObjectURL(blob); a.download = file.name;
+  document.body.appendChild(a); a.click(); a.remove();
+}
+$("vcSave").onclick = saveCardImage;
+cardEntryUI();
+
 // ---- 自動換日：網頁留在背景過夜，切回來時日期變了，就自動跳到今天 ----
 let shownDate = toYMD(new Date());
 function checkNewDay() {
@@ -542,6 +709,7 @@ function checkNewDay() {
   if (now === shownDate) return;
   shownDate = now;
   if (!$("home").hidden) { viewDay = null; showHome(); window.scrollTo(0, 0); }
+  cardEntryUI(); // 經文卡入口也換成新的一天
 }
 document.addEventListener("visibilitychange", () => { if (!document.hidden) checkNewDay(); });
 window.addEventListener("focus", checkNewDay);
