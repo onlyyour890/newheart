@@ -720,7 +720,15 @@ setInterval(checkNewDay, 60000); // 開著網頁跨過午夜也會換
 // 已經從主畫面圖示打開的人，不用再看「放到主畫面」的說明
 if (matchMedia("(display-mode: standalone)").matches || navigator.standalone) $("installTip").hidden = true;
 // 沒網路也能打開
-if ("serviceWorker" in navigator) navigator.serviceWorker.register("sw.js");
+if ("serviceWorker" in navigator) {
+  // 有新版時，裝好後自動重新整理一次，讀者不用自己關掉再開
+  const hadOld = !!navigator.serviceWorker.controller;
+  let reloaded = false;
+  navigator.serviceWorker.addEventListener("controllerchange", () => {
+    if (hadOld && !reloaded) { reloaded = true; location.reload(); }
+  });
+  navigator.serviceWorker.register("sw.js").then(r => r.update()).catch(() => {});
+}
 </script>
 </body>
 </html>
