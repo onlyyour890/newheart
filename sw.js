@@ -1,7 +1,7 @@
 // 讓網頁沒網路也能打開：先用存在手機裡的版本，同時在背景抓新版；新版裝好後網頁會自動重新整理一次。
 // 抓新版時跳過瀏覽器暫存（cache: "reload"），免得把舊檔案存成新版。
 // 改了網頁檔案後，把 VERSION 數字加 1。
-const VERSION = "v18";
+const VERSION = "v19";
 const FILES = ["./", "index.html", "bible.js", "format.js", "data.js", "cards.js", "manifest.webmanifest", "icon-192.png", "icon-512.png", "apple-touch-icon.png"];
 
 self.addEventListener("install", e => {
